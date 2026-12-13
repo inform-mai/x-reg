@@ -1,5 +1,6 @@
 from app.db.models import Report, ReportAction
 
+import logging
 import io
 from pathlib import Path
 from reportlab.pdfbase import pdfmetrics
@@ -8,6 +9,8 @@ from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, 
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.pagesizes import A4
 from reportlab.lib import colors
+
+logger = logging.getLogger(__name__)
 
 ACTION_LABELS = {
     ReportAction.actual: "Актуальная УЗ",
@@ -24,9 +27,16 @@ MODE_LABELS = {
 class PdfReportRenderer:
     def __init__(self):
         font_path = Path(__file__).parent / 'fonts' / 'DejaVuSans.ttf'
-        pdfmetrics.registerFont(TTFont('DejaVu', str(font_path)))
+        logger.debug(f"Registering font 'DejaVu' from path: {font_path}")
+        try:
+            pdfmetrics.registerFont(TTFont('DejaVu', str(font_path)))
+            logger.info("Successfully registered DejaVu font for PDF generation")
+        except Exception as e:
+            logger.error(f"Failed to register DejaVu font from {font_path}: {e}")
+            raise
 
     def render(self, report: Report) -> bytes:
+        logger.info(f"Building PDF document structure for report ID: {report.id}, mode: {report.mode.value}")
         buffer = io.BytesIO()
 
         doc = SimpleDocTemplate(
@@ -43,12 +53,15 @@ class PdfReportRenderer:
         story.append(Spacer(1, 20))
 
         table_data = self._get_table_data(report)
+        logger.debug(f"Generated table data with {len(table_data) - 1} employee rows for report ID: {report.id}")
+
         table = Table(table_data, colWidths=[110, 110, 115, 115, 115])
         table.setStyle(self._get_table_style())
         story.append(table)
 
         doc.build(story, onFirstPage=self._draw_page_number, onLaterPages=self._draw_page_number)
-
+        pdf_bytes = buffer.getvalue()
+        logger.info(f"PDF generation completed for report ID: {report.id}. Final size: {len(pdf_bytes)} bytes")
         return buffer.getvalue()
 
     def _get_table_data(self, report: Report):

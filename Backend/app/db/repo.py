@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from datetime import datetime, timezone
 from sqlalchemy import func, select, true
 from sqlalchemy.orm import joinedload, selectinload
@@ -16,6 +17,8 @@ from app.db.models import (
     User,
 )
 
+logger = logging.getLogger(__name__)
+
 
 def utc_now():
     return datetime.now(timezone.utc)
@@ -26,14 +29,18 @@ class UserRepo:
         self.db = db
 
     def get_or_create_dev_user(self, email, full_name):
+        logger.debug(f"Fetching or creating dev user with email: {email}")
         user = self.db.scalar(select(User).where(User.email == email))
         if user:
+            logger.info(f"Found existing dev user: {user.email} (ID: {user.id})")
             return user
 
+        logger.info(f"Creating new dev user: {full_name} <{email}>")
         user = User(full_name=full_name, email=email, is_active=True)
         self.db.add(user)
         self.db.commit()
         self.db.refresh(user)
+        logger.info(f"Successfully created dev user with ID: {user.id}")
         return user
 
 
@@ -42,6 +49,7 @@ class EmployeeRepo:
         self.db = db
 
     def list(self, status=None, q=None):
+        logger.debug(f"Listing employees with status={status}, query='{q}'")
         query = select(Employee).options(joinedload(Employee.department)).order_by(Employee.full_name)
         if status is not None:
             query = query.where(Employee.access_status == status)
@@ -52,34 +60,48 @@ class EmployeeRepo:
                 | Employee.id.ilike(pattern)
                 | Employee.email.ilike(pattern)
             )
-        return list(self.db.scalars(query).all())
+        employees = list(self.db.scalars(query).all())
+        logger.debug(f"Found {len(employees)} employees matching criterion")
+        return employees
 
     def counts_by_status(self):
-        return dict(
+        logger.debug("Fetching employee counts by access status")
+        counts = dict(
             self.db.execute(
                 select(Employee.access_status, func.count(Employee.id)).group_by(Employee.access_status)
             ).all()
         )
+        logger.debug(f"Employee counts by status: {counts}")
+        return counts
 
     def get(self, employee_id):
-        return self.db.scalar(
+        logger.debug(f"Fetching employee details for ID: {employee_id}")
+        employee = self.db.scalar(
             select(Employee)
             .options(joinedload(Employee.department), joinedload(Employee.blacklist_entry))
             .where(Employee.id == employee_id)
         )
+        if not employee:
+            logger.warning(f"Employee with ID {employee_id} not found")
+        return employee
 
     def upsert_department(self, department_id, title):
+        logger.debug(f"Upsert department: ID={department_id}, Title='{title}'")
         department = self.db.get(Department, department_id)
         if department is None:
+            logger.info(f"Creating new department: ID={department_id}, Title='{title}'")
             department = Department(id=department_id, title=title)
             self.db.add(department)
         else:
+            logger.info(f"Updating existing department: ID={department_id}, New Title='{title}'")
             department.title = title
         return department
 
     def employees_missing_from_snapshot(self, incoming_ids):
+        incoming_count = len(incoming_ids) if incoming_ids else 0
+        logger.debug(f"Finding employees missing from snapshot. Incoming IDs count: {incoming_count}")
         condition = Employee.id.notin_(incoming_ids) if incoming_ids else true()
-        return list(
+        missing_employees =  list(
             self.db.scalars(
                 select(Employee).where(
                     Employee.is_active.is_(True),
@@ -88,20 +110,29 @@ class EmployeeRepo:
                 )
             ).all()
         )
+        logger.info(f"Found {len(missing_employees)} active employees missing from snapshot")
+        return missing_employees
 
     def set_blacklisted(self, employee, user_id, reason):
+        logger.info(f"Blacklisting employee: ID={employee.id}, Name='{employee.full_name}', Reason='{reason}', By User ID={user_id}")
         employee.access_status = AccessStatus.blacklisted
         employee.updated = utc_now()
         if employee.blacklist_entry is None:
+            logger.debug(f"Creating new blacklist entry for employee ID: {employee.id}")
             self.db.add(Blacklist(employee_id=employee.id, reason=reason or None, created_by=user_id))
         else:
+            logger.debug(f"Updating existing blacklist entry for employee ID: {employee.id}")
             employee.blacklist_entry.reason = reason or employee.blacklist_entry.reason
 
     def restore_from_blacklist(self, employee: Employee) -> None:
+        logger.info(f"Restoring employee from blacklist: ID={employee.id}, Name='{employee.full_name}'")
         if employee.blacklist_entry is not None:
+            logger.debug(f"Deleting blacklist entry for employee ID: {employee.id}")
             self.db.delete(employee.blacklist_entry)
 
-        employee.access_status = AccessStatus.need_grant if employee.is_active else AccessStatus.need_revoke
+        access_status = AccessStatus.need_grant if employee.is_active else AccessStatus.need_revoke
+        logger.debug(f"Setting employee ID {employee.id} access status to: {access_status.value}")
+        employee.access_status = access_status
         employee.updated = utc_now()
 
 
@@ -110,27 +141,35 @@ class ReportRepo:
         self.db = db
 
     def list(self):
-        return list(
+        logger.debug("Fetching all reports ordered by creation date")
+        reports = list(
             self.db.scalars(
                 select(Report)
                 .options(joinedload(Report.created_by_user))
                 .order_by(Report.created_at.desc())
             ).all()
         )
+        logger.debug(f"Found {len(reports)} reports")
+        return reports
 
     def get_with_items(self, report_id):
-        return self.db.scalar(
+        logger.debug(f"Fetching report with items for report ID: {report_id}")
+        report = self.db.scalar(
             select(Report)
             .options(selectinload(Report.items), joinedload(Report.created_by_user))
             .where(Report.id == report_id)
         )
+        if not report:
+            logger.warning(f"Report with ID {report_id} not found")
+        return report
 
     def employees_for_report(self, mode):
+        logger.debug(f"Fetching employees for report mode: {mode.value}")
         statuses = [AccessStatus.need_grant, AccessStatus.need_revoke]
         if mode == ReportMode.full:
             statuses.append(AccessStatus.actual)
 
-        return list(
+        employees = list(
             self.db.scalars(
                 select(Employee)
                 .options(joinedload(Employee.department))
@@ -138,8 +177,11 @@ class ReportRepo:
                 .order_by(Employee.full_name)
             ).all()
         )
+        logger.debug(f"Found {len(employees)} employees for report mode '{mode.value}'")
+        return employees
 
     def create_with_items(self, mode, comment, file_name, user_id, employees):
+        logger.info(f"Creating new report: mode={mode.value}, file_name='{file_name}', employee_count={len(employees)}, created_by={user_id}")
         report = Report(
             mode=mode,
             comment=comment or None,
@@ -157,6 +199,8 @@ class ReportRepo:
             AccessStatus.need_revoke: ReportAction.revoke,
         }
         now = utc_now()
+        grant_count = 0
+        revoke_count = 0
         for employee in employees:
             action = status_to_action[employee.access_status]
             self.db.add(
@@ -182,4 +226,5 @@ class ReportRepo:
                 employee.updated = now
 
         self.db.flush()
+        logger.info(f"Successfully created report ID: {report.id}. Processed: {grant_count} grants, {revoke_count} revokes.")
         return report

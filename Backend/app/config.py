@@ -18,7 +18,9 @@ class Settings(BaseSettings):
     api_host: str = "0.0.0.0"
     api_port: int = 8159
 
+    log_level: str = "INFO"
     log_dir: str = "logs"
+    log_filename: str = "app.log"
 
 
 @lru_cache

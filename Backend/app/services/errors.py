@@ -1,6 +1,3 @@
-from fastapi import HTTPException
-
-
 class ServiceError(Exception):
     code = 400
 
@@ -13,21 +10,9 @@ class NotFoundError(ServiceError):
     code = 404
 
 
-class ValidationError(ServiceError):
-    code = 422
-
-
-class ForbiddenError(ServiceError):
-    code = 403
-
-
-class NotImplementedError(ServiceError):
-    code = 501
-
-
-class OrgStructureClientError(RuntimeError):
+class OrgStructureError(ServiceError):
     code = 503
 
 
-class PdfRenderError(RuntimeError):
+class PdfRenderError(ServiceError):
     code = 503

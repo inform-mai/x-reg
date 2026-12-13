@@ -1,7 +1,8 @@
+import logging
 import uuid
 from urllib.parse import quote
 from sqlalchemy.orm import Session
-from fastapi import APIRouter, Body, Depends, HTTPException, Path, Query, Response, status
+from fastapi import APIRouter, Body, Depends, Path, Query, Response, status
 from fastapi.responses import StreamingResponse
 
 from app.db.session import get_session
@@ -11,7 +12,6 @@ from app.config import Settings, get_settings
 from app.services.reports import ReportService
 from app.db.repo import EmployeeRepo, ReportRepo
 from app.services.org_structure import OrgStructureSyncService
-from app.services.org_structure_client import OrgStructureClient
 from app.api.mappers import employee_to_schema, report_to_details, report_to_schema
 from app.api.schemas import (
     BlacklistRequest,
@@ -24,15 +24,14 @@ from app.api.schemas import (
 )
 from app.services.errors import (
     PdfRenderError,
-    OrgStructureClientError,
     NotFoundError,
-    ForbiddenError,
-    ValidationError,
-    NotImplementedError
+    OrgStructureError,
 )
 
 
 router = APIRouter(prefix="/api/v1")
+
+logger = logging.getLogger(__name__)
 
 
 @router.get("/employees")
@@ -42,6 +41,7 @@ def list_employees(
     db: Session = Depends(get_session),
     current_user: User = Depends(get_current_user),
 ) -> EmployeeListResponse:
+    logger.info("Route 'list_employees' with HTTP method 'GET' processing...")
     repo = EmployeeRepo(db)
     return EmployeeListResponse(
         items=[employee_to_schema(employee) for employee in repo.list(status=access_status, q=q)],
@@ -56,9 +56,11 @@ def blacklist_employee(
     db: Session = Depends(get_session),
     current_user: User = Depends(get_current_user),
 ) -> Response:
+    logger.info("Route 'blacklist_employee' with HTTP method 'POST' processing...")
     repo = EmployeeRepo(db)
     employee = repo.get(employee_id)
     if employee is None:
+        logger.warning(f"Employee with id {employee_id} not found")
         raise NotFoundError("Employee not found")
 
     repo.set_blacklisted(employee, current_user.id, payload.reason)
@@ -72,9 +74,11 @@ def restore_employee(
     db: Session = Depends(get_session),
     current_user: User = Depends(get_current_user),
 ) -> Response:
+    logger.info("Route 'restore_employee' with HTTP method 'POST' processing...")
     repo = EmployeeRepo(db)
     employee = repo.get(employee_id)
     if employee is None:
+        logger.warning(f"Employee with id {employee_id} not found")
         raise NotFoundError("Employee not found")
 
     repo.restore_from_blacklist(employee)
@@ -88,20 +92,13 @@ def apply_manual_snapshot(
     db: Session = Depends(get_session),
     current_user: User = Depends(get_current_user),
 ) -> SyncResult:
-    return OrgStructureSyncService(db).apply_snapshot(employees)
-
-
-@router.post("/org-structure/sync")
-def sync_from_org_structure(
-    db: Session = Depends(get_session),
-    current_user: User = Depends(get_current_user),
-    settings: Settings = Depends(get_settings),
-) -> SyncResult:
+    logger.info("Route 'apply_manual_snapshot' with HTTP method 'POST' processing...")
     try:
-        snapshot = OrgStructureClient(settings).fetch_snapshot()
-    except OrgStructureClientError as ex:
-        raise OrgStructureClientError(str(ex)) from ex
-    return OrgStructureSyncService(db).apply_snapshot(snapshot.employees)
+        sync_result = OrgStructureSyncService(db).apply_snapshot(employees)
+    except OrgStructureError as ex:
+        logger.error(f"Error with saving snapshot: {str(ex)}")
+        raise OrgStructureError(str(ex)) from ex
+    return sync_result
 
 
 @router.post("/reports")
@@ -110,6 +107,7 @@ def create_report(
     db: Session = Depends(get_session),
     current_user: User = Depends(get_current_user),
 ) -> ReportRead:
+    logger.info("Route 'create_report' with HTTP method 'POST' processing...")
     report = ReportService(db).create_report(payload.mode, payload.comment, current_user)
     report = ReportRepo(db).get_with_items(report.id) or report
     return report_to_schema(report)
@@ -120,6 +118,7 @@ def list_reports(
     db: Session = Depends(get_session),
     current_user: User = Depends(get_current_user),
 ) -> list[ReportRead]:
+    logger.info("Route 'list_reports' with HTTP method 'GET' processing...")
     return [report_to_schema(report) for report in ReportRepo(db).list()]
 
 
@@ -129,8 +128,10 @@ def get_report(
     db: Session = Depends(get_session),
     current_user: User = Depends(get_current_user),
 ) -> ReportDetails:
+    logger.info("Route 'get_report' with HTTP method 'GET' processing...")
     report = ReportRepo(db).get_with_items(report_id)
     if report is None:
+        logger.warning(f"Report with id {report_id} not found")
         raise NotFoundError("Report not found")
     return report_to_details(report)
 
@@ -141,12 +142,15 @@ def download_report(
     db: Session = Depends(get_session),
     current_user: User = Depends(get_current_user),
 ) -> StreamingResponse:
+    logger.info("Route 'download_report' with HTTP method 'GET' processing...")
     report = ReportRepo(db).get_with_items(report_id)
     if report is None:
+        logger.warning(f"Report with id {report_id} not found")
         raise NotFoundError("Report not found")
     try:
         content = ReportService(db).render_pdf(report)
     except PdfRenderError as ex:
+        logger.error(f"Error with downloading report: {str(ex)}")
         raise PdfRenderError(str(ex)) from ex
     safe_filename = quote(report.file_name.encode('utf-8'))
 
