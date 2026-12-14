@@ -243,3 +243,10 @@
 2026-12-14 21:52:01 [INFO] app.api.routes - Route 'list_reports' with HTTP method 'GET' processing...
 2026-12-14 21:52:06 [INFO] app.db.repo - Found existing dev user: admin (ID: e6bf86af-3b5e-4c95-a06c-5c19d5d12ef4)
 2026-12-14 21:52:06 [INFO] app.db.repo - Found existing dev user: admin (ID: e6bf86af-3b5e-4c95-a06c-5c19d5d12ef4)
+2026-12-14 23:46:48 [INFO] __main__ - Starting Uvicorn server on 0.0.0.0:8159
+2026-12-14 23:46:56 [INFO] app.db.repo - Found existing dev user: admin (ID: e6bf86af-3b5e-4c95-a06c-5c19d5d12ef4)
+2026-12-14 23:46:56 [INFO] app.db.repo - Found existing dev user: admin (ID: e6bf86af-3b5e-4c95-a06c-5c19d5d12ef4)
+2026-12-14 23:46:58 [INFO] app.db.repo - Found existing dev user: admin (ID: e6bf86af-3b5e-4c95-a06c-5c19d5d12ef4)
+2026-12-14 23:46:58 [INFO] app.api.routes - Route 'list_reports' with HTTP method 'GET' processing...
+2026-12-14 23:47:00 [INFO] app.db.repo - Found existing dev user: admin (ID: e6bf86af-3b5e-4c95-a06c-5c19d5d12ef4)
+2026-12-14 23:47:00 [INFO] app.api.routes - Route 'list_employees' with HTTP method 'GET' processing...

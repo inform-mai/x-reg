@@ -4,5 +4,6 @@ env/
 *.py[cod]
 data/
 .vscode/
-log/
+*.log
+logs/
 .venv/
