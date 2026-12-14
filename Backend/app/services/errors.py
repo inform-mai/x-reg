@@ -16,3 +16,7 @@ class OrgStructureError(ServiceError):
 
 class PdfRenderError(ServiceError):
     code = 503
+
+
+class OrgStructureClientError(RuntimeError):
+    code = 503
