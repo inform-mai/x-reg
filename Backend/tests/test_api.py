@@ -203,25 +203,6 @@ def test_snapshot_marks_missing_active_employee_for_revoke(client, db_session, s
     assert missing_employee.access_status == AccessStatus.need_revoke
 
 
-def test_org_structure_sync_failure_returns_503(client, monkeypatch):
-    from app.api import routes
-    from app.services.errors import OrgStructureClientError
-
-    class FailingOrgStructureClient:
-        def __init__(self, settings):
-            self.settings = settings
-
-        def fetch_snapshot(self):
-            raise OrgStructureClientError("Сервис оргструктуры недоступен")
-
-    monkeypatch.setattr(routes, "OrgStructureClient", FailingOrgStructureClient)
-
-    response = client.post("/api/v1/org-structure/sync")
-
-    assert response.status_code == 503
-    assert response.json() == {"detail": "Сервис оргструктуры недоступен"}
-
-
 def test_pdf_render_failure_returns_503(client, seeded_employees, monkeypatch):
     from app.api.routes import ReportService
     from app.services.errors import PdfRenderError
@@ -238,3 +219,18 @@ def test_pdf_render_failure_returns_503(client, seeded_employees, monkeypatch):
 
     assert response.status_code == 503
     assert response.json() == {"detail": "Не удалось сформировать PDF"}
+
+
+def test_snapshot_failure_returns_503(client, monkeypatch):
+    from app.api.routes import OrgStructureSyncService
+    from app.services.errors import OrgStructureError
+
+    def fail_snapshot(self, employees):
+        raise OrgStructureError("Не удалось обработать снимок")
+
+    monkeypatch.setattr(OrgStructureSyncService, "apply_snapshot", fail_snapshot)
+
+    response = client.post("/api/v1/org-structure/snapshot", json=[])
+
+    assert response.status_code == 503
+    assert response.json() == {"detail": "Не удалось обработать снимок"}
