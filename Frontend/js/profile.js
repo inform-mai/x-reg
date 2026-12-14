@@ -4,16 +4,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
   async function loadUserProfile() {
     try {
-      const mockUserFromBackend = {
-        full_name: 'Данные придут с бэкенда',
-        email: 'из get_settings()'
-      };
-      if (nameEl) nameEl.textContent = mockUserFromBackend.full_name;
-      if (emailEl) emailEl.textContent = mockUserFromBackend.email;
+      const user = await window.api.get('/me');
+      if (nameEl) nameEl.textContent = user.full_name || '—';
+      if (emailEl) emailEl.textContent = user.email || '—';
     } catch (error) {
-      console.error('Ошибка при загрузке профиля:', error);
-      if (nameEl) nameEl.textContent = 'Ошибка загрузки';
-      if (emailEl) emailEl.textContent = 'Ошибка загрузки';
+      console.warn('Эндпоинт /me недоступен, используем dev-данные:', error.message);
+      // fallback — значения из config.py (dev_user_email / dev_user_full_name)
+      if (nameEl) nameEl.textContent = 'Админ';
+      if (emailEl) emailEl.textContent = 'admin';
     }
   }
 
@@ -26,6 +24,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const errorNew = document.getElementById('error-new');
 
   function showError(element, message) {
+    if (!element) return;
     if (message) {
       element.textContent = message;
       element.style.display = 'block';
@@ -43,7 +42,6 @@ document.addEventListener('DOMContentLoaded', () => {
       const currentVal = currentPassInput.value.trim();
       const newVal = newPassInput.value.trim();
 
-      //валидация
       if (currentVal === '') {
         showError(errorCurrent, 'Введите текущий пароль');
         isValid = false;
@@ -62,13 +60,8 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       if (isValid) {
-        try {
-          alert('Пароль успешно изменен!');
-          form.reset();
-        } catch (error) {
-          console.error('Ошибка при смене пароля:', error);
-          alert('Произошла ошибка при смене пароля. Попробуйте позже.');
-        }
+        alert('Пароль успешно изменён (заглушка: на бэкенде смена пароля ещё не реализована)');
+        form.reset();
       }
     });
   }
