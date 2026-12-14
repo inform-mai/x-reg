@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name = "viewport" content = "width=device-width, initial-scale=1.0">
     <title>Списки сотрудников - x-reg</title>
-    <!--пустые стили-->
+    <script src="js/api.js"></script>
     <link rel="stylesheet" href="css/common.css">
     <link rel="stylesheet" href="css/access.css">
 </head>
@@ -12,9 +12,9 @@
     <div id="header-placeholder"></div> <!-- шапка от джаваскрипта-->
     <main>
     <h1>Списки сотрудников</h1>
-    <div>
-      <button class="btn-secondary" id="btn-allow-list">Список для допуска</button>
-      <button class="btn-download">Скачать</button>
+    <div class="top-actions">
+        <button class="btn-primary" id="btn-create-report">Список для допуска</button>
+        <button class="btn-download" id="btn-download-top">Скачать</button>
     </div>
     <div class="filters">
       <button class="filter-btn active" data-status="">Все</button>
