@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import uuid
 import logging
 from datetime import datetime, timezone
 from sqlalchemy import func, select, true
@@ -16,6 +17,8 @@ from app.db.models import (
     ReportMode,
     User,
 )
+from app.services.errors import ValidationError
+
 
 logger = logging.getLogger(__name__)
 
@@ -36,12 +39,56 @@ class UserRepo:
             return user
 
         logger.info(f"Creating new dev user: {full_name} <{email}>")
-        user = User(full_name=full_name, email=email, is_active=True)
+        user = User(
+            full_name=full_name,
+            email=email,
+            is_active=True,
+            password="temp"  # Временный пароль, юзер поменяет его при первом входе
+        )
         self.db.add(user)
         self.db.commit()
         self.db.refresh(user)
         logger.info(f"Successfully created dev user with ID: {user.id}")
         return user
+
+    def authenticate(self, email, password):
+        logger.debug(f"Authenticating user with email: {email}")
+        user = self.db.scalar(select(User).where(User.email == email))
+
+        if not user:
+            logger.warning(f"User not found: {email}")
+            raise ValidationError("User not found")
+
+        if user.password != password:
+            logger.warning(f"Invalid password for user: {email}")
+            raise ValidationError("Invalid password")
+
+        if not user.is_active:
+            raise ValidationError("User is deactivated")
+
+        token = str(uuid.uuid4())
+        user.session_token = token
+        self.db.commit()
+        self.db.refresh(user)
+
+        logger.info(f"User {email} authenticated successfully")
+        return user, token
+
+    def change_password(self, user, old_password, new_password):
+        if user.password != old_password:
+            raise ValidationError("Invalid old password")
+
+        if not new_password or len(new_password) < 5:
+            raise ValidationError("Password must be at least 5 characters")
+
+        user.password = new_password
+        self.db.commit()
+        logger.info(f"Password changed for user {user.email}")
+
+    def logout(self, user):
+        logger.info(f"Logging out user: {user.email}")
+        user.session_token = None
+        self.db.commit()
 
 
 class EmployeeRepo:

@@ -1,23 +1,34 @@
 import logging
-from fastapi import Depends
+from fastapi import Depends, Header
 from sqlalchemy.orm import Session
+from sqlalchemy import select
 
 from app.db.models import User
-from app.db.repo import UserRepo
 from app.db.session import get_session
 from app.config import Settings, get_settings
+from app.services.errors import ForbiddenError
 
 logger = logging.getLogger(__name__)
 
 
 def get_current_user(
     db: Session = Depends(get_session),
-    settings: Settings = Depends(get_settings),
+    authorization: str | None = Header(default=None),
 ) -> User:
-    logger.debug(f"Resolving current user for email: {settings.dev_user_email}")
-    user = UserRepo(db).get_or_create_dev_user(
-        email=settings.dev_user_email,
-        full_name=settings.dev_user_full_name,
-    )
-    logger.debug(f"Current user resolved successfully: ID={user.id}, Name='{user.full_name}'")
+    if not authorization:
+        raise ForbiddenError("Token not provided")
+
+    parts = authorization.split(" ")
+    if len(parts) != 2 or parts[0].lower() != "bearer":
+        raise ForbiddenError("Invalid token format")
+
+    token = parts[1]
+
+    user = db.scalar(select(User).where(User.session_token == token))
+    if not user:
+        raise ForbiddenError("Invalid token")
+
+    if not user.is_active:
+        raise ForbiddenError("User is deactivated")
+
     return user

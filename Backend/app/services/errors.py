@@ -20,3 +20,11 @@ class PdfRenderError(ServiceError):
 
 class OrgStructureClientError(RuntimeError):
     code = 503
+
+
+class ValidationError(ServiceError):
+    code = 422
+
+
+class ForbiddenError(ServiceError):
+    code = 403

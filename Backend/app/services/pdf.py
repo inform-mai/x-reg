@@ -64,7 +64,8 @@ class PdfReportRenderer:
         logger.info(f"PDF generation completed for report ID: {report.id}. Final size: {len(pdf_bytes)} bytes")
         return buffer.getvalue()
 
-    def _get_table_data(self, report: Report):
+    @staticmethod
+    def _get_table_data(report: Report):
         styles = getSampleStyleSheet()
         cell_style = ParagraphStyle(
             'CellStyle',
@@ -86,7 +87,8 @@ class PdfReportRenderer:
             ])
         return data
 
-    def _get_table_style(self):
+    @staticmethod
+    def _get_table_style():
         return TableStyle([
             ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#D3D3D3')),
             ('TEXTCOLOR', (0, 0), (-1, 0), colors.black),
@@ -101,7 +103,8 @@ class PdfReportRenderer:
             ('SPLIT_BY_ROW', (0, 0), (-1, -1), True)
         ])
 
-    def _draw_page_number(self, canvas, doc):
+    @staticmethod
+    def _draw_page_number(canvas, doc):
         canvas.saveState()
         canvas.setFont('DejaVu', 10)
         text = f"Стр. {doc.page}"

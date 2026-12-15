@@ -5,12 +5,12 @@ from sqlalchemy.orm import Session
 from fastapi import APIRouter, Body, Depends, Path, Query, Response, status
 from fastapi.responses import StreamingResponse
 
+from app.config import get_settings
 from app.db.session import get_session
 from app.api.deps import get_current_user
 from app.db.models import AccessStatus, User
-from app.config import Settings, get_settings
 from app.services.reports import ReportService
-from app.db.repo import EmployeeRepo, ReportRepo
+from app.db.repo import EmployeeRepo, ReportRepo, UserRepo
 from app.services.org_structure import OrgStructureSyncService
 from app.api.mappers import employee_to_schema, report_to_details, report_to_schema
 from app.api.schemas import (
@@ -21,6 +21,10 @@ from app.api.schemas import (
     ReportDetails,
     ReportRead,
     SyncResult,
+    UserDetails,
+    LoginResponse,
+    LoginRequest,
+    ChangePasswordRequest
 )
 from app.services.errors import (
     PdfRenderError,
@@ -162,11 +166,56 @@ def download_report(
         }
     )
 
+
 @router.get("/me")
-def get_me(current_user: User = Depends(get_current_user)):
-    return {
-        "id": str(current_user.id),
-        "full_name": current_user.full_name,
-        "email": current_user.email,
-        "is_active": current_user.is_active,
-    }
+def get_me(
+    current_user: User = Depends(get_current_user)
+) -> UserDetails:
+    return UserDetails(
+        id=str(current_user.id),
+        full_name=current_user.full_name,
+        email=current_user.full_name,
+        is_active=current_user.full_name,
+    )
+
+
+@router.post("/auth/init")
+def init_dev_user(
+    db: Session = Depends(get_session),
+    settings=Depends(get_settings)
+):
+    """Создаёт первого юзера из .env (вызывается один раз при самом первом запуске)
+    Можно страницу не делать"""
+    user = UserRepo(db).get_or_create_dev_user(settings.dev_user_email, settings.dev_user_full_name)
+    return {"message": "Dev user initialized", "user_id": str(user.id)}
+
+
+@router.post("/auth/login")
+def login(
+        payload: LoginRequest,
+        db: Session = Depends(get_session)
+) -> LoginResponse:
+    """Логин по email и паролю, тут надо бы страничку"""
+    user, token = UserRepo(db).authenticate(payload.email, payload.password)
+    return LoginResponse(token=token, user_id=str(user.id), full_name=user.full_name)
+
+
+@router.post("/me/change-password")
+def change_password(
+    payload: ChangePasswordRequest,
+    db: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+):
+    """Смена пароля на страничке Профиль"""
+    UserRepo(db).change_password(current_user, payload.old_password, payload.new_password)
+    return {"message": "Password changed"}
+
+
+@router.post("/auth/logout")
+def logout(
+    db: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+):
+    """Выход из системы (ликвидация токена)"""
+    UserRepo(db).logout(current_user)
+    return {"message": "Logout out of the system"}

@@ -81,3 +81,26 @@ class ReportRead(BaseModel):
 
 class ReportDetails(ReportRead):
     items: list[ReportItemRead] = Field(description="Rows fixed in the report snapshot")
+
+
+class UserDetails(BaseModel):
+    id: uuid.UUID = Field(description="Unique user id")
+    full_name: str = Field(description="User full name")
+    email: str = Field(description="User email")
+    is_active: bool = Field(description="User status")
+
+
+class LoginRequest(BaseModel):
+    email: str = Field(description="User e-mail for authorization")
+    password: str = Field(description="User password for authorization")
+
+
+class LoginResponse(BaseModel):
+    token: str = Field(description="User session token for authorization")
+    user_id: str = Field(description="Unique user id")
+    full_name: str = Field(description="User full name")
+
+
+class ChangePasswordRequest(BaseModel):
+    old_password: str = Field(description="Current user password")
+    new_password: str = Field(description="New user password (min 6 symbols)")

@@ -2,7 +2,7 @@ import enum
 import uuid
 from datetime import datetime, timezone
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
-from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, Integer, String, Text, CheckConstraint
 
 
 
@@ -70,9 +70,18 @@ class Employee(Base):
 class User(Base):
     __tablename__ = "users"
 
+    __table_args__ = (
+        CheckConstraint(
+            sqltext="LENGTH(password) > 6",
+            name="users_len_password_gt_5"
+        ),
+    )
+
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     full_name: Mapped[str] = mapped_column(String, nullable=False)
     email: Mapped[str] = mapped_column(String, nullable=False, unique=True, index=True)
+    password: Mapped[str] = mapped_column(String, nullable=False)
+    session_token: Mapped[str | None] = mapped_column(String, unique=True, index=True)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     employee_id: Mapped[str | None] = mapped_column(
         ForeignKey("employees.id", ondelete="CASCADE", onupdate="CASCADE")
