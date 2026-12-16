@@ -28,3 +28,4 @@ class ValidationError(ServiceError):
 
 class ForbiddenError(ServiceError):
     code = 403
+

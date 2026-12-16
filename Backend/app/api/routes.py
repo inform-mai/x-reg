@@ -13,6 +13,14 @@ from app.services.reports import ReportService
 from app.db.repo import EmployeeRepo, ReportRepo, UserRepo
 from app.services.org_structure import OrgStructureSyncService
 from app.api.mappers import employee_to_schema, report_to_details, report_to_schema
+from app.db.repo import EmployeeRepo, ReportRepo, UserRepo, utc_now
+from app.db.repo import EmployeeRepo, ReportRepo, UserRepo, utc_now
+from app.services.errors import (
+    PdfRenderError,
+    NotFoundError,
+    OrgStructureError,
+    ValidationError,
+)
 from app.api.schemas import (
     BlacklistRequest,
     EmployeeListResponse,
@@ -89,6 +97,50 @@ def restore_employee(
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
+@router.post("/employees/{employee_id}/grant")
+def grant_employee_access(
+    employee_id: str = Path(),
+    db: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+) -> Response:
+    logger.info("Route 'grant_employee_access' with HTTP method 'POST' processing...")
+    repo = EmployeeRepo(db)
+    employee = repo.get(employee_id)
+    if employee is None:
+        logger.warning(f"Employee with id {employee_id} not found")
+        raise NotFoundError("Employee not found")
+
+    if employee.access_status != AccessStatus.need_grant:
+        raise ValidationError("Employee is not in 'need_grant' status")
+
+    employee.access_status = AccessStatus.actual
+    employee.is_active = True
+    employee.updated = utc_now()
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/employees/{employee_id}/revoke")
+def revoke_employee_access(
+    employee_id: str = Path(),
+    db: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+) -> Response:
+    logger.info("Route 'revoke_employee_access' with HTTP method 'POST' processing...")
+    repo = EmployeeRepo(db)
+    employee = repo.get(employee_id)
+    if employee is None:
+        logger.warning(f"Employee with id {employee_id} not found")
+        raise NotFoundError("Employee not found")
+
+    if employee.access_status != AccessStatus.need_revoke:
+        raise ValidationError("Employee is not in 'need_revoke' status")
+
+    employee.access_status = AccessStatus.revoked
+    employee.is_active = False
+    employee.updated = utc_now()
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 @router.post("/org-structure/snapshot")
 def apply_manual_snapshot(
@@ -174,8 +226,8 @@ def get_me(
     return UserDetails(
         id=str(current_user.id),
         full_name=current_user.full_name,
-        email=current_user.full_name,
-        is_active=current_user.full_name,
+        email=current_user.email,
+        is_active=current_user.is_active,
     )
 
 

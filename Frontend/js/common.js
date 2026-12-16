@@ -1,17 +1,20 @@
 document.addEventListener('DOMContentLoaded', async () => {
-  //подгруз шапки как отдельного элемента
-  const placeholder = document.getElementById('header-placeholder');
-
-  //проверка наличия placeholder
-  if (!placeholder) {
-    console.warn('#header-placeholder не найден на странице. Шапка не будет загружена.');
+  // Защита: если мы не на login.html и токена нет — на логин
+  const isLoginPage = window.location.pathname.endsWith('login.html');
+  if (!isLoginPage && window.api && !window.api.getToken()) {
+    window.location.href = 'login.html';
     return;
   }
-  //сообщение о загрузке
-  placeholder.innerHTML = '<div style="text-align: center; padding: 10px; color: #888; font-size: 14px;">Загрузка шапки...</div>';
-  //долгая загрузка+доп. сообщение через 2 сек.
+
+  const placeholder = document.getElementById('header-placeholder');
+  if (!placeholder) return;
+
+  placeholder.innerHTML =
+    '<div style="text-align: center; padding: 10px; color: #888; font-size: 14px;">Загрузка шапки...</div>';
+
   const slowLoadingTimer = setTimeout(() => {
-    placeholder.innerHTML = '<div style="text-align: center; padding: 10px; color: #888; font-size: 14px;">Загрузка занимает больше времени, чем обычно...</div>';
+    placeholder.innerHTML =
+      '<div style="text-align: center; padding: 10px; color: #888; font-size: 14px;">Загрузка занимает больше времени, чем обычно...</div>';
   }, 2000);
 
   try {
@@ -24,10 +27,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     placeholder.innerHTML = html;
     initProfileDropdown();
   } catch (error) {
-    //обработка try+catch
     console.error('Не удалось загрузить шапку:', error);
     clearTimeout(slowLoadingTimer);
-    //сообщение об ошибке загрузки шапки
     placeholder.innerHTML = `
       <div style="text-align: center; padding: 10px; color: #e74c3c; font-size: 14px; background-color: #fdf2f2; border-bottom: 1px solid #f5c6cb;">
         !Не удалось загрузить шапку. Пожалуйста, обновите страницу.
@@ -39,7 +40,17 @@ document.addEventListener('DOMContentLoaded', async () => {
 function initProfileDropdown() {
   const btn = document.getElementById('profile-btn');
   const dropdown = document.getElementById('profile-dropdown');
-  
+  const logoutBtn = document.getElementById('logout-btn');
+
+  // Подставим имя пользователя в аватар, если есть
+  const savedName = localStorage.getItem('user_full_name');
+  if (savedName) {
+    const avatar = document.querySelector('.avatar');
+    if (avatar) {
+      avatar.textContent = savedName.trim().charAt(0).toUpperCase() || 'U';
+    }
+  }
+
   if (btn && dropdown) {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -50,6 +61,24 @@ function initProfileDropdown() {
       if (!btn.contains(e.target) && !dropdown.contains(e.target)) {
         dropdown.classList.remove('show');
       }
+    });
+  }
+
+  if (logoutBtn) {
+    logoutBtn.addEventListener('click', async (e) => {
+      e.preventDefault();
+      const confirmed = confirm('Выйти из системы?');
+      if (!confirmed) return;
+
+      try {
+        await window.api.post('/auth/logout', {});
+      } catch (err) {
+        console.warn('Не удалось выполнить logout на сервере:', err.message);
+      }
+
+      window.api.setToken(null);
+      localStorage.removeItem('user_full_name');
+      window.location.href = 'login.html';
     });
   }
 }

@@ -8,10 +8,9 @@ document.addEventListener('DOMContentLoaded', () => {
       if (nameEl) nameEl.textContent = user.full_name || '—';
       if (emailEl) emailEl.textContent = user.email || '—';
     } catch (error) {
-      console.warn('Эндпоинт /me недоступен, используем dev-данные:', error.message);
-      // fallback — значения из config.py (dev_user_email / dev_user_full_name)
-      if (nameEl) nameEl.textContent = 'Админ';
-      if (emailEl) emailEl.textContent = 'admin';
+      console.error('Ошибка загрузки профиля:', error);
+      if (nameEl) nameEl.textContent = 'Ошибка загрузки';
+      if (emailEl) emailEl.textContent = 'Ошибка загрузки';
     }
   }
 
@@ -35,7 +34,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   if (form) {
-    form.addEventListener('submit', (e) => {
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
 
       let isValid = true;
@@ -59,9 +58,17 @@ document.addEventListener('DOMContentLoaded', () => {
         showError(errorNew, null);
       }
 
-      if (isValid) {
-        alert('Пароль успешно изменён (заглушка: на бэкенде смена пароля ещё не реализована)');
+      if (!isValid) return;
+
+      try {
+        await window.api.post('/me/change-password', {
+          old_password: currentVal,
+          new_password: newVal,
+        });
+        alert('Пароль успешно изменён');
         form.reset();
+      } catch (error) {
+        showError(errorNew, error.message || 'Не удалось сменить пароль');
       }
     });
   }

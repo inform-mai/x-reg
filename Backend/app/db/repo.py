@@ -43,7 +43,7 @@ class UserRepo:
             full_name=full_name,
             email=email,
             is_active=True,
-            password="temp"  # Временный пароль, юзер поменяет его при первом входе
+            password="temp012"  # Временный пароль, юзер поменяет его при первом входе
         )
         self.db.add(user)
         self.db.commit()
