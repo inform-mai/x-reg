@@ -56,19 +56,19 @@ document.addEventListener('DOMContentLoaded', async () => {
       .map(
         (emp) => `
       <tr>
-        <td>${emp.full_name}</td>
-        <td>${emp.position || '—'}</td>
-        <td>${emp.department_title || '—'}</td>
-        <td>${emp.phone || '—'}</td>
-        <td>${emp.email || '—'}</td>
-        <td>${renderAccountCell(emp)}</td>
-        <td>${renderAccessCell(emp)}</td>
+        <td data-label="ФИО">${emp.full_name}</td>
+        <td data-label="Должность">${emp.position || '—'}</td>
+        <td data-label="Отдел">${emp.department_title || '—'}</td>
+        <td data-label="Телефон">${emp.phone || '—'}</td>
+        <td data-label="E-mail">${emp.email || '—'}</td>
+        <td data-label="Учетная запись">${renderAccountCell(emp)}</td>
+        <td data-label="Доступ">${renderAccessCell(emp)}</td>
       </tr>`
       )
       .join('');
   }
 
-  // Колонка «Учетная запись» — статус + действие по статусу (как на макете)
+  // Колонка «Учетная запись» — статус + точечное действие по статусу
   function renderAccountCell(emp) {
     const id = emp.id;
 
@@ -76,12 +76,12 @@ document.addEventListener('DOMContentLoaded', async () => {
       case 'need_revoke':
         return `
           <span class="status-badge status-red">Увольнение</span>
-          <button class="btn-action btn-action-danger" data-action="report" data-id="${id}">Удалить</button>
+          <button class="btn-action btn-action-danger" data-action="revoke" data-id="${id}">Удалить</button>
         `;
       case 'need_grant':
         return `
           <span class="status-badge status-blue">Прием</span>
-          <button class="btn-action btn-action-blue" data-action="report" data-id="${id}">Добавить</button>
+          <button class="btn-action btn-action-blue" data-action="grant" data-id="${id}">Добавить</button>
         `;
       case 'actual':
         return `<span class="status-badge status-green">Актуальная УЗ</span>`;
@@ -121,7 +121,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
-  // === Отчёт: шаг 1 → шаг 2 → скачивание ===
+  // === Отчёт (массовый): шаг 1 → шаг 2 → скачивание ===
   function openReportModal() {
     pendingAction = { action: 'report' };
     document.getElementById('modal-create-report').style.display = 'flex';
@@ -168,7 +168,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.URL.revokeObjectURL(url);
   }
 
-  // === Логика модалок ===
+  // === Логика модалок и кнопок ===
   function initModalsLogic() {
     const btnCreateReport = document.getElementById('btn-create-report');
     if (btnCreateReport) {
@@ -190,7 +190,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       });
     }
 
-    tableBody.addEventListener('click', (e) => {
+    // Клики по кнопкам в таблице
+    tableBody.addEventListener('click', async (e) => {
       const btn = e.target.closest('.btn-action');
       if (!btn) return;
 
@@ -205,18 +206,31 @@ document.addEventListener('DOMContentLoaded', async () => {
       } else if (action === 'restore') {
         document.getElementById('modal-restore-name').textContent = emp.full_name;
         document.getElementById('modal-restore').style.display = 'flex';
-      } else if (action === 'report') {
-        openReportModal();
+      } else if (action === 'grant') {
+        try {
+          await window.api.post(`/employees/${id}/grant`);
+          await fetchEmployees();
+        } catch (error) {
+          alert('Ошибка: ' + error.message);
+        }
+      } else if (action === 'revoke') {
+        try {
+          await window.api.post(`/employees/${id}/revoke`);
+          await fetchEmployees();
+        } catch (error) {
+          alert('Ошибка: ' + error.message);
+        }
       }
     });
 
+    // Закрытие модалок
     document.querySelectorAll('.modal .btn-cancel, .modal .modal-close').forEach((btn) => {
       btn.addEventListener('click', () => {
         btn.closest('.modal').style.display = 'none';
       });
     });
 
-    // blacklist / restore
+    // Подтверждение blacklist / restore (точечные)
     document.querySelectorAll('.modal .btn-confirm[data-action]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         if (!pendingAction) return;
@@ -240,7 +254,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       });
     });
 
-    // создать отчёт (шаг 1)
+    // Создать отчёт (шаг 1)
     const btnConfirmCreate = document.getElementById('btn-confirm-create-report');
     if (btnConfirmCreate) {
       btnConfirmCreate.addEventListener('click', async () => {
@@ -269,7 +283,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       });
     }
 
-    // скачать PDF (шаг 2)
+    // Скачать PDF (шаг 2)
     const btnDownloadReport = document.getElementById('btn-download-report');
     if (btnDownloadReport) {
       btnDownloadReport.addEventListener('click', async () => {

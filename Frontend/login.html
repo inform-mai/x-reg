@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Вход - x-reg</title>
+  <link rel="stylesheet" href="css/common.css">
+  <link rel="stylesheet" href="css/access.css">
+</head>
+<body class="login-page">
+  <main class="login-main">
+    <div class="login-card">
+      <div class="login-logo">x-reg</div>
+      <h1>Вход в систему</h1>
+      <form id="login-form" novalidate>
+        <div class="form-group">
+          <label for="login-email">Email</label>
+          <input type="email" id="login-email" placeholder="admin" autocomplete="username">
+        </div>
+        <div class="form-group">
+          <label for="login-password">Пароль</label>
+          <input type="password" id="login-password" placeholder="••••••••" autocomplete="current-password">
+        </div>
+        <div class="login-error" id="login-error" style="display:none;"></div>
+        <button type="submit" class="btn-primary login-submit" id="login-submit">Войти</button>
+      </form>
+    </div>
+  </main>
+
+  <script src="js/api.js"></script>
+  <script src="js/login.js"></script>
+</body>
+</html>
