@@ -71,7 +71,7 @@ def test_employee_identifier_must_be_unique(db_session):
 
 def test_blacklist_allows_only_one_record_per_employee(db_session):
     department = Department(id="it", title="ИТ")
-    user = User(full_name="Администратор", email="admin@example.local")
+    user = User(full_name="Администратор", email="admin@example.local", password="1234567")
     db_session.add_all([department, user])
     db_session.flush()
     employee = Employee(
@@ -93,7 +93,7 @@ def test_blacklist_allows_only_one_record_per_employee(db_session):
 
 
 def test_deleting_report_also_deletes_its_items(db_session):
-    user = User(full_name="Администратор", email="admin@example.local")
+    user = User(full_name="Администратор", email="admin@example.local", password="1234567")
     db_session.add(user)
     db_session.flush()
     report = Report(

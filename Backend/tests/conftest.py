@@ -1,4 +1,5 @@
 import sys
+import uuid
 from pathlib import Path
 
 import pytest
@@ -12,9 +13,19 @@ if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 from app.api.app import create_app
+from app.api.deps import get_current_user
 from app.config import Settings, get_settings
-from app.db.models import AccessStatus, Base, Department, Employee
+from app.db.models import AccessStatus, Base, Department, Employee, User
 from app.db.session import get_session
+
+MOCK_USER = User(
+    id=uuid.uuid4(),
+    full_name="Тестовый пользователь",
+    email="tests@example.local",
+    password="test_password",
+    session_token="test-valid-token-12345",
+    is_active=True,
+)
 
 
 @pytest.fixture
@@ -54,6 +65,20 @@ def client(db_engine):
         dev_user_full_name="Тестовый пользователь",
     )
 
+    with db_engine.connect() as conn:
+        conn.execute(
+            User.__table__.insert(),
+            {
+                "id": MOCK_USER.id,
+                "full_name": MOCK_USER.full_name,
+                "email": MOCK_USER.email,
+                "password": MOCK_USER.password,
+                "session_token": MOCK_USER.session_token,
+                "is_active": MOCK_USER.is_active,
+            }
+        )
+        conn.commit()
+
     def override_session():
         with Session(db_engine, expire_on_commit=False) as session:
             try:
@@ -65,6 +90,7 @@ def client(db_engine):
 
     app.dependency_overrides[get_session] = override_session
     app.dependency_overrides[get_settings] = lambda: settings
+    app.dependency_overrides[get_current_user] = lambda: MOCK_USER
 
     with TestClient(app) as test_client:
         yield test_client

@@ -1,7 +1,7 @@
 document.addEventListener('DOMContentLoaded', () => {
   // Если уже есть токен — сразу на access.html
   if (window.api.getToken()) {
-    window.location.href = 'access.html';
+    window.location.href = '/access';
     return;
   }
 
@@ -52,7 +52,7 @@ document.addEventListener('DOMContentLoaded', () => {
         window.api.setToken(res.token);
         localStorage.setItem('user_full_name', res.full_name || email);
 
-        window.location.href = 'access.html';
+        window.location.href = '/access';
       } catch (error) {
         showError(error.message || 'Не удалось войти');
       } finally {

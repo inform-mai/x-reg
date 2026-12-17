@@ -2,25 +2,18 @@ import logging
 import uuid
 from urllib.parse import quote
 from sqlalchemy.orm import Session
-from fastapi import APIRouter, Body, Depends, Path, Query, Response, status
-from fastapi.responses import StreamingResponse
+from fastapi import APIRouter, Body, Depends, Query, Response, status
+from fastapi.responses import StreamingResponse, HTMLResponse
+from pathlib import Path
 
 from app.config import get_settings
 from app.db.session import get_session
 from app.api.deps import get_current_user
 from app.db.models import AccessStatus, User
 from app.services.reports import ReportService
-from app.db.repo import EmployeeRepo, ReportRepo, UserRepo
 from app.services.org_structure import OrgStructureSyncService
 from app.api.mappers import employee_to_schema, report_to_details, report_to_schema
-from app.db.repo import EmployeeRepo, ReportRepo, UserRepo, utc_now
-from app.db.repo import EmployeeRepo, ReportRepo, UserRepo, utc_now
-from app.services.errors import (
-    PdfRenderError,
-    NotFoundError,
-    OrgStructureError,
-    ValidationError,
-)
+from app.db.repo import EmployeeRepo, ReportRepo, UserRepo
 from app.api.schemas import (
     BlacklistRequest,
     EmployeeListResponse,
@@ -42,8 +35,12 @@ from app.services.errors import (
 
 
 router = APIRouter(prefix="/api/v1")
+pages_router = APIRouter()
 
 logger = logging.getLogger(__name__)
+
+BASE_DIR = Path(__file__).resolve().parents[3]
+FRONTEND_DIR = BASE_DIR / "Frontend"
 
 
 @router.get("/employees")
@@ -97,6 +94,7 @@ def restore_employee(
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
+
 @router.post("/employees/{employee_id}/grant")
 def grant_employee_access(
     employee_id: str = Path(),
@@ -110,12 +108,7 @@ def grant_employee_access(
         logger.warning(f"Employee with id {employee_id} not found")
         raise NotFoundError("Employee not found")
 
-    if employee.access_status != AccessStatus.need_grant:
-        raise ValidationError("Employee is not in 'need_grant' status")
-
-    employee.access_status = AccessStatus.actual
-    employee.is_active = True
-    employee.updated = utc_now()
+    repo.grant_access(employee)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -133,14 +126,10 @@ def revoke_employee_access(
         logger.warning(f"Employee with id {employee_id} not found")
         raise NotFoundError("Employee not found")
 
-    if employee.access_status != AccessStatus.need_revoke:
-        raise ValidationError("Employee is not in 'need_revoke' status")
-
-    employee.access_status = AccessStatus.revoked
-    employee.is_active = False
-    employee.updated = utc_now()
+    repo.revoke_access(employee)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
 
 @router.post("/org-structure/snapshot")
 def apply_manual_snapshot(
@@ -236,8 +225,6 @@ def init_dev_user(
     db: Session = Depends(get_session),
     settings=Depends(get_settings)
 ):
-    """Создаёт первого юзера из .env (вызывается один раз при самом первом запуске)
-    Можно страницу не делать"""
     user = UserRepo(db).get_or_create_dev_user(settings.dev_user_email, settings.dev_user_full_name)
     return {"message": "Dev user initialized", "user_id": str(user.id)}
 
@@ -247,7 +234,6 @@ def login(
         payload: LoginRequest,
         db: Session = Depends(get_session)
 ) -> LoginResponse:
-    """Логин по email и паролю, тут надо бы страничку"""
     user, token = UserRepo(db).authenticate(payload.email, payload.password)
     return LoginResponse(token=token, user_id=str(user.id), full_name=user.full_name)
 
@@ -258,7 +244,6 @@ def change_password(
     db: Session = Depends(get_session),
     current_user: User = Depends(get_current_user),
 ):
-    """Смена пароля на страничке Профиль"""
     UserRepo(db).change_password(current_user, payload.old_password, payload.new_password)
     return {"message": "Password changed"}
 
@@ -268,6 +253,28 @@ def logout(
     db: Session = Depends(get_session),
     current_user: User = Depends(get_current_user),
 ):
-    """Выход из системы (ликвидация токена)"""
     UserRepo(db).logout(current_user)
     return {"message": "Logout out of the system"}
+
+
+# Опциональные эндпоинты для корректного отображения чистых url-ов страниц
+
+
+@pages_router.get("/login", response_class=HTMLResponse)
+def login_page():
+    return (FRONTEND_DIR / "login.html").read_text(encoding="utf-8")
+
+
+@pages_router.get("/access", response_class=HTMLResponse)
+def access_page():
+    return (FRONTEND_DIR / "access.html").read_text(encoding="utf-8")
+
+
+@pages_router.get("/profile", response_class=HTMLResponse)
+def profile_page():
+    return (FRONTEND_DIR / "profile.html").read_text(encoding="utf-8")
+
+
+@pages_router.get("/history", response_class=HTMLResponse)
+def history_page():
+    return (FRONTEND_DIR / "history.html").read_text(encoding="utf-8")

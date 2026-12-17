@@ -40,8 +40,8 @@ async function apiRequest(endpoint, options = {}) {
     if (response.status === 403) {
       // токен просрочен/невалиден — уводим на страницу входа
       setToken(null);
-      if (!window.location.pathname.endsWith('login.html')) {
-        window.location.href = 'login.html';
+      if (!window.location.pathname.endsWith('/login')) {
+        window.location.href = '/login';
       }
     }
     throw new Error((data && data.detail) || `Ошибка HTTP: ${response.status}`);

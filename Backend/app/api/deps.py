@@ -5,7 +5,6 @@ from sqlalchemy import select
 
 from app.db.models import User
 from app.db.session import get_session
-from app.config import Settings, get_settings
 from app.services.errors import ForbiddenError
 
 logger = logging.getLogger(__name__)

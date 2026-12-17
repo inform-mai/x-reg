@@ -182,6 +182,22 @@ class EmployeeRepo:
         employee.access_status = access_status
         employee.updated = utc_now()
 
+    @staticmethod
+    def grant_access(employee):
+        if employee.access_status != AccessStatus.need_grant:
+            raise ValidationError("Employee is not in 'need_grant' status")
+        employee.access_status = AccessStatus.actual
+        employee.is_active = True
+        employee.updated = utc_now()
+
+    @staticmethod
+    def revoke_access(employee):
+        if employee.access_status != AccessStatus.need_revoke:
+            raise ValidationError("Employee is not in 'need_revoke' status")
+        employee.access_status = AccessStatus.revoked
+        employee.is_active = False
+        employee.updated = utc_now()
+
 
 class ReportRepo:
     def __init__(self, db):

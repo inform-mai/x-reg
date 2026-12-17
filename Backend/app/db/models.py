@@ -5,7 +5,6 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, Integer, String, Text, CheckConstraint
 
 
-
 def utc_now():
     return datetime.now(timezone.utc)
 
@@ -72,7 +71,7 @@ class User(Base):
 
     __table_args__ = (
         CheckConstraint(
-            sqltext="LENGTH(password) > 6",
+            sqltext="LENGTH(password) > 5",
             name="users_len_password_gt_5"
         ),
     )

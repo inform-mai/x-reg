@@ -1,8 +1,8 @@
 document.addEventListener('DOMContentLoaded', async () => {
   // Защита: если мы не на login.html и токена нет — на логин
-  const isLoginPage = window.location.pathname.endsWith('login.html');
+  const isLoginPage = window.location.pathname.endsWith('/login');
   if (!isLoginPage && window.api && !window.api.getToken()) {
-    window.location.href = 'login.html';
+    window.location.href = '/login';
     return;
   }
 
@@ -78,7 +78,7 @@ function initProfileDropdown() {
 
       window.api.setToken(null);
       localStorage.removeItem('user_full_name');
-      window.location.href = 'login.html';
+      window.location.href = '/login';
     });
   }
 }
